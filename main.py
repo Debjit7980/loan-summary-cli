@@ -181,6 +181,12 @@ def parse_arguments():
     )
 
     parser.add_argument(
+        "--version",
+        action="version",
+        version="Loan Summary CLI v1.0.0"
+    )
+
+    parser.add_argument(
         "--file",
         type=Path,
         default=Path("data/loans.csv"),
