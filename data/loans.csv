@@ -1,0 +1,6 @@
+loan_id,customer_name,loan_amount_inr,status,issue_date
+LN001,Rahul Sharma,50000,Approved,2026-11-01
+LN002,Priya Das,75000,Approved,2026-11-03
+LN003,Amit Roy,30000,Pending,2026-11-05
+LN004,Neha Singh,40000,Rejected,2026-11-07
+LN005,Arjun Sen,60000,Approved,2026-11-09
