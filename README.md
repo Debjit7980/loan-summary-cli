@@ -35,7 +35,7 @@ loan-summary-cli/
 Clone the repository:
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git https://github.com/Debjit7980/loan-summary-cli.git
 cd loan-summary-cli
 ```
 
