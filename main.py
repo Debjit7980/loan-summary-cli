@@ -10,6 +10,8 @@ from pydantic import ValidationError
 import logging
 import argparse
 
+APP_VERSION = "1.0.0"
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s",
@@ -183,7 +185,7 @@ def parse_arguments():
     parser.add_argument(
         "--version",
         action="version",
-        version="Loan Summary CLI v1.0.0"
+        version=f"Loan Summary CLI v{APP_VERSION}"
     )
 
     parser.add_argument(
