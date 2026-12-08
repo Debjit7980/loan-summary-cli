@@ -1,14 +1,16 @@
 
-import csv
-from pathlib import Path
-from dataclasses import dataclass
-from decimal import Decimal
-from datetime import date
-from pydantic import BaseModel, Field, field_validator
-from typing import Literal
-from pydantic import ValidationError
+# import csv
+# from pathlib import Path
+
+# ===============================================================================================================
+#importing database connections and loading the records in the list to summarize the loans later in the program.
+from database import read_loan_records_from_db
+# ===============================================================================================================
+
+from models import LoanRecord, LoanSummary
 import logging
 import argparse
+from decimal import Decimal
 
 APP_VERSION = "1.0.0"
 
@@ -23,82 +25,50 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-class LoanInput(BaseModel):
-    loan_id: str = Field(min_length=1)
-    customer_name: str = Field(min_length=1)
-    loan_amount_inr: Decimal = Field(gt=0)
-    status: Literal["Approved", "Pending", "Rejected"]
-    issue_date: date
 
-    @field_validator("customer_name")
-    @classmethod
-    def validate_customer_name(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("Customer name cannot be blank")
-        return value.strip()
+# ========================================================================================
+# Reading the loan records from the CSV file and adding them to the list after validation
+# ========================================================================================
 
+# def read_loan_records(file_path: Path) -> list[LoanRecord]:
+#     """Read, validate and convert loan records."""
 
-@dataclass
-class LoanRecord:
-    loan_id: str
-    customer_name: str
-    loan_amount_inr: Decimal
-    status: str
-    issue_date: date
+#     records = []
 
+#     with file_path.open(
+#         mode="r",
+#         newline="",
+#         encoding="utf-8"
+#     ) as file:
 
-@dataclass
-class LoanSummary:
-    total_records: int
-    total_amount: Decimal
-    approved_count: int
-    approved_amount: Decimal
-    pending_count: int
-    pending_amount: Decimal
-    rejected_count: int
-    rejected_amount: Decimal
+#         reader = csv.DictReader(file)
 
+#         for row in reader:
+#             try:
+#                 # Validate incoming CSV data
+#                 validated_loan = LoanInput.model_validate(row)
 
+#                 # Convert validated data into a dataclass object
+#                 loan = LoanRecord(
+#                     loan_id=validated_loan.loan_id,
+#                     customer_name=validated_loan.customer_name,
+#                     loan_amount_inr=validated_loan.loan_amount_inr,
+#                     status=validated_loan.status,
+#                     issue_date=validated_loan.issue_date
+#                 )
 
-def read_loan_records(file_path: Path) -> list[LoanRecord]:
-    """Read, validate and convert loan records."""
+#                 records.append(loan)
 
-    records = []
+#             except ValidationError as error:
+#                 logger.warning(
+#                     "Invalid loan record %s: %s",
+#                     row.get("loan_id", "Unknown"),
+#                     error.errors()
+#                 )
 
-    with file_path.open(
-        mode="r",
-        newline="",
-        encoding="utf-8"
-    ) as file:
+#                 continue
 
-        reader = csv.DictReader(file)
-
-        for row in reader:
-            try:
-                # Validate incoming CSV data
-                validated_loan = LoanInput.model_validate(row)
-
-                # Convert validated data into a dataclass object
-                loan = LoanRecord(
-                    loan_id=validated_loan.loan_id,
-                    customer_name=validated_loan.customer_name,
-                    loan_amount_inr=validated_loan.loan_amount_inr,
-                    status=validated_loan.status,
-                    issue_date=validated_loan.issue_date
-                )
-
-                records.append(loan)
-
-            except ValidationError as error:
-                logger.warning(
-                    "Invalid loan record %s: %s",
-                    row.get("loan_id", "Unknown"),
-                    error.errors()
-                )
-
-                continue
-
-    return records
+#     return records
 
 
 #Function to calculate Loan Summary from the CSV
@@ -179,7 +149,8 @@ def display_summary(summary: LoanSummary):
 
 def parse_arguments():
     parser = argparse.ArgumentParser(
-        description="Loan Summary CLI - Analyse loan records from a CSV file"
+        # description="Loan Summary CLI - Analyse loan records from a CSV file"
+        description="Loan Summary CLI - Analyse loan records from a PostgreSQL"
     )
 
     parser.add_argument(
@@ -188,36 +159,67 @@ def parse_arguments():
         version=f"Loan Summary CLI v{APP_VERSION}"
     )
 
-    parser.add_argument(
-        "--file",
-        type=Path,
-        default=Path("data/loans.csv"),
-        help="Path to the loan CSV file"
-    )
+    # parser.add_argument(
+    #     "--file",
+    #     type=Path,
+    #     default=Path("data/loans.csv"),
+    #     help="Path to the loan CSV file"
+    # )
 
     return parser.parse_args()
 
-
 def main():
-    args = parse_arguments()
-    csv_file = args.file
-    if not csv_file.exists():
-        logger.error("CSV file not found: %s", csv_file)
-        return
+    parse_arguments()
 
     logger.info("Starting Loan Summary CLI")
-    logger.info("Reading CSV file: %s", csv_file)
+    logger.info("Connecting to PostgreSQL database")
 
-    loans = read_loan_records(csv_file)
-    summary = calculate_summary(loans)
-    display_summary(summary)
+    try:
+        loans = read_loan_records_from_db()
 
-    logger.info("Successfully processed %d loan records", len(loans))
+        logger.info("Retrieved %d loan records", len(loans))
 
-    print("\n========== LOAN RECORDS ==========")
-    for loan in loans:
-        print(loan)
+        summary = calculate_summary(loans)
+        display_summary(summary)
+
+        logger.info(
+            "Successfully processed %d loan records",
+            len(loans)
+        )
+
+        print("\n========== LOAN RECORDS ==========")
+        for loan in loans:
+            print(loan)
+
+    except Exception:
+        logger.exception("Failed to process loan records")
 
 
 if __name__ == "__main__":
     main()
+
+
+
+# def main():
+#     args = parse_arguments()
+#     csv_file = args.file
+#     if not csv_file.exists():
+#         logger.error("CSV file not found: %s", csv_file)
+#         return
+
+#     logger.info("Starting Loan Summary CLI")
+#     logger.info("Reading CSV file: %s", csv_file)
+
+#     loans = read_loan_records(csv_file)
+#     summary = calculate_summary(loans)
+#     display_summary(summary)
+
+#     logger.info("Successfully processed %d loan records", len(loans))
+
+#     print("\n========== LOAN RECORDS ==========")
+#     for loan in loans:
+#         print(loan)
+
+
+# if __name__ == "__main__":
+#     main()
